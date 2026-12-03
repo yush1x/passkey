@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: passkey-backend
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/passkey}
+    username: ${DB_USER:passkey}
+    password: ${DB_PASSWORD:12345678}
+
+passkey:
+  rp-id: ${PASSKEY_RP_ID:localhost}
+  origin: ${PASSKEY_ORIGIN:http://localhost:5173}
+
+api-key:
+  encryption-key: ${API_KEY_ENCRYPTION_KEY:}
