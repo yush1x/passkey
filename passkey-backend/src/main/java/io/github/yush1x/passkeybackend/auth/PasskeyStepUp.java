@@ -104,7 +104,7 @@ public class PasskeyStepUp {
         return new ResponseStatusException(HttpStatus.FORBIDDEN, "Passkey 二次验证失败，请重新开始");
     }
 
-    public enum Action { REVEAL_API_KEY, RESET_API_KEY, ADD_PASSKEY, REMOVE_PASSKEY }
+    public enum Action { CREATE_API_KEY, REVEAL_API_KEY, RESET_API_KEY, ADD_PASSKEY, REMOVE_PASSKEY }
 
     public record Options(UUID challengeId, PublicKeyCredentialRequestOptions publicKey) {
     }

@@ -68,8 +68,8 @@ docker compose -f compose.test.yaml down
 | 接口 | 用途 |
 | --- | --- |
 | `GET /api/api-key` | 返回 `maskedKey` 和 `updatedAt`，尚未创建时两者均为 `null` |
-| `POST /api/api-key` | 创建密钥并返回 `key`、`maskedKey` 和 `updatedAt`，响应禁止缓存。重复创建返回 `409` |
-| `POST /api/api-key/step-up/options` | 提交 `action`，可选 `reveal` 或 `reset`，获取本次二次验证参数 |
+| `POST /api/api-key` | 提交创建操作的二次验证断言，创建密钥并返回 `key`、`maskedKey` 和 `updatedAt`，响应禁止缓存。通过验证后发现密钥已存在时返回 `409` |
+| `POST /api/api-key/step-up/options` | 提交 `action`，可选 `create`、`reveal` 或 `reset`，获取本次二次验证参数 |
 | `POST /api/api-key/reveal` | 提交二次验证断言，返回明文 `key`，响应禁止缓存 |
 | `POST /api/api-key/reset` | 提交二次验证断言，替换旧 Key，返回新的 `maskedKey` 和 `updatedAt` |
 

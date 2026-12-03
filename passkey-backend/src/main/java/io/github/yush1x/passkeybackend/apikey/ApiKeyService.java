@@ -38,12 +38,15 @@ class ApiKeyService {
     }
 
     @Transactional
-    public Created create(String username) {
-        String accountId = account(username).getId().toBase64UrlString();
-        // 1. 只在用户主动创建时生成密钥，数据库仅保存加密后的内容。
+    public Created create(String username, PasskeyStepUp.Proof proof, HttpSession session) {
+        var account = account(username);
+        String accountId = account.getId().toBase64UrlString();
+        // 1. 创建成功会返回明文，必须先验证当前账号的 Passkey。
+        stepUp.verify(account, Action.CREATE_API_KEY, "", proof, session);
+        // 2. 通过验证后才生成密钥，数据库仅保存加密后的内容。
         String plaintext = encryption.generate();
         var initial = encryption.encrypt(accountId, plaintext);
-        // 2. 由主键保证只有一个请求能创建成功，重复请求无法覆盖密钥或取得明文。
+        // 3. 由主键保证只有一个请求能创建成功，重复请求无法覆盖密钥或取得明文。
         try {
             jdbc.update("""
                     INSERT INTO api_keys (user_entity_user_id, ciphertext, nonce, last_four) VALUES (?, ?, ?, ?)
@@ -57,6 +60,9 @@ class ApiKeyService {
 
     PasskeyStepUp.Options options(String username, Action action, HttpSession session) {
         var account = account(username);
+        if (action == Action.CREATE_API_KEY) {
+            return stepUp.start(account, action, "", session); // 首次创建时没有可绑定的密钥版本。
+        }
         var key = requireKey(account.getId().toBase64UrlString(), false);
         return stepUp.start(account, action, Long.toString(key.version()), session);
     }

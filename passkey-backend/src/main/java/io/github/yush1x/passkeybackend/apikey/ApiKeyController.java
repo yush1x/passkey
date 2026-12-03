@@ -32,15 +32,17 @@ class ApiKeyController {
     }
 
     @PostMapping
-    ResponseEntity<ApiKeyService.Created> create(Principal principal) {
+    ResponseEntity<ApiKeyService.Created> create(Principal principal, @Valid @RequestBody PasskeyStepUp.Proof proof,
+            HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
-                .body(keys.create(principal.getName()));
+                .body(keys.create(principal.getName(), proof, request.getSession(false)));
     }
 
     @PostMapping("/step-up/options")
     PasskeyStepUp.Options options(Principal principal, @Valid @RequestBody StepUpRequest body,
             HttpServletRequest request) {
         var action = switch (body.action()) {
+            case "create" -> Action.CREATE_API_KEY;
             case "reveal" -> Action.REVEAL_API_KEY;
             case "reset" -> Action.RESET_API_KEY;
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "未知的 API Key 操作");

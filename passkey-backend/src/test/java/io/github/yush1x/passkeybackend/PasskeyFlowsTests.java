@@ -407,13 +407,14 @@ class PasskeyFlowsTests {
             post(session, API_KEY + "/step-up/options", Map.of("action", "reveal")).andExpect(status().isNotFound());
             assertThat(empty).isEqualTo(json(mvc.perform(get(API_KEY).session(session)), status().isOk()));
 
-            var created = json(post(session, API_KEY, null).andExpect(header().string("Cache-Control", "no-store")),
+            var created = json(post(session, API_KEY, apiKeyProof(session, first, "create"))
+                    .andExpect(header().string("Cache-Control", "no-store")),
                     status().isCreated());
             var summary = json(mvc.perform(get(API_KEY).session(session)), status().isOk());
             assertThat(summary.has("key")).isFalse();
             assertThat(summary.get("maskedKey").asString()).matches("sk-\\*{4}[A-Za-z0-9_-]{4}");
             assertThat(created.get("maskedKey")).isEqualTo(summary.get("maskedKey"));
-            post(session, API_KEY, null).andExpect(status().isConflict());
+            post(session, API_KEY, apiKeyProof(session, first, "create")).andExpect(status().isConflict());
 
             var reveal = apiKeyProof(session, first, "reveal");
             var plaintext = json(post(session, API_KEY + "/reveal", reveal)
@@ -450,10 +451,10 @@ class PasskeyFlowsTests {
             mvc.perform(get(API_KEY).session(new MockHttpSession())).andExpect(status().isUnauthorized());
             post(new MockHttpSession(), API_KEY, null).andExpect(status().isUnauthorized());
             mvc.perform(request(HttpMethod.POST, API_KEY).session(session)).andExpect(status().isForbidden());
-            post(session, API_KEY, null).andExpect(status().isCreated());
+            post(session, API_KEY, apiKeyProof(session, first, "create")).andExpect(status().isCreated());
             assertThat(json(mvc.perform(get(API_KEY).session(otherSession)), status().isOk()).get("maskedKey").isNull())
                     .isTrue();
-            post(otherSession, API_KEY, null).andExpect(status().isCreated());
+            post(otherSession, API_KEY, apiKeyProof(otherSession, other, "create")).andExpect(status().isCreated());
             post(session, API_KEY + "/reveal", null).andExpect(status().isBadRequest());
             post(session, API_KEY + "/reset", Map.of("challengeId", UUID.randomUUID(),
                     "assertion", first.assertion(loginOptions(session)))).andExpect(status().isForbidden());
@@ -469,16 +470,38 @@ class PasskeyFlowsTests {
         }
 
         @Test
+        void creationRequiresFreshProofFromTheCurrentAccountAndSession() throws Exception {
+            var first = registerAccount(newUsername());
+            var other = registerAccount(newUsername());
+            var session = loggedIn(first);
+            var anotherSession = loggedIn(first);
+            post(session, API_KEY, null).andExpect(status().isBadRequest());
+            post(session, API_KEY, Map.of("challengeId", UUID.randomUUID(),
+                    "assertion", first.assertion(loginOptions(session)))).andExpect(status().isForbidden());
+            post(session, API_KEY, apiKeyProof(session, other, "create")).andExpect(status().isForbidden());
+
+            var create = apiKeyProof(session, first, "create");
+            post(anotherSession, API_KEY, create).andExpect(status().isForbidden());
+            assertThat(json(mvc.perform(get(API_KEY).session(session)), status().isOk()).get("maskedKey").isNull())
+                    .isTrue(); // 未获授权的请求不能留下密钥。
+            post(session, API_KEY, create).andExpect(status().isCreated());
+            post(session, API_KEY, create).andExpect(status().isForbidden());
+            post(session, API_KEY, apiKeyProof(session, first, "reveal")).andExpect(status().isForbidden());
+        }
+
+        @Test
         void concurrentCreationReturnsPlaintextToOnlyOneRequest() throws Exception {
             var passkey = registerAccount(newUsername());
             var firstSession = loggedIn(passkey);
             var secondSession = loggedIn(passkey);
+            var firstProof = apiKeyProof(firstSession, passkey, "create");
+            var secondProof = apiKeyProof(secondSession, passkey, "create");
             var ready = new CountDownLatch(2);
             var start = new CountDownLatch(1);
 
             try (var executor = Executors.newFixedThreadPool(2)) {
-                var first = executor.submit(() -> concurrentCreation(firstSession, ready, start));
-                var second = executor.submit(() -> concurrentCreation(secondSession, ready, start));
+                var first = executor.submit(() -> concurrentCreation(firstSession, firstProof, ready, start));
+                var second = executor.submit(() -> concurrentCreation(secondSession, secondProof, ready, start));
                 assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
                 start.countDown();
                 var responses = List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
@@ -491,10 +514,10 @@ class PasskeyFlowsTests {
         }
 
         private MockHttpServletResponse concurrentCreation(MockHttpSession session,
-                CountDownLatch ready, CountDownLatch start) throws Exception {
+                Map<String, Object> proof, CountDownLatch ready, CountDownLatch start) throws Exception {
             ready.countDown();
             assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
-            return post(session, API_KEY, null).andReturn().getResponse();
+            return post(session, API_KEY, proof).andReturn().getResponse();
         }
     }
 

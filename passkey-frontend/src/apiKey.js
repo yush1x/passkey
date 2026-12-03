@@ -23,7 +23,7 @@ export async function getApiKeySummary() {
 }
 
 export async function createApiKey() {
-  return read(await mutate('POST', path), { 403: '会话验证失败，请刷新后重试。' })
+  return confirmApiKeyAction('create')
 }
 
 export async function confirmApiKeyAction(action) {
@@ -31,5 +31,6 @@ export async function confirmApiKeyAction(action) {
   const options = await read(await mutate('POST', `${path}/step-up/options`, { action }))
   const proof = await confirmPasskey(options)
   // 2. 在同一次请求中提交断言并执行操作。
-  return read(await mutate('POST', `${path}/${action}`, proof))
+  const endpoint = action === 'create' ? path : `${path}/${action}`
+  return read(await mutate('POST', endpoint, proof))
 }

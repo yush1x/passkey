@@ -113,10 +113,11 @@ onUnmounted(() => window.removeEventListener('pagehide', hide))
     <div v-else-if="summary" class="credential-list">
       <div class="credential-row">
         <p class="muted">尚未创建 API Key。</p>
-        <button type="button" class="button primary" :disabled="busy" @click="create">
+        <button type="button" class="button primary" :disabled="busy || !supported" @click="create">
           {{ busy ? '正在创建…' : '创建 API Key' }}
         </button>
       </div>
+      <p v-if="!supported" class="notice">请使用支持 Passkey 的浏览器完成验证。</p>
     </div>
     <p v-else-if="busy" class="notice" role="status">正在读取 API Key…</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
