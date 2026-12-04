@@ -281,6 +281,19 @@ class PasskeyFlowsTests {
             assertThat(list(loggedIn).get(0).get("id").asString()).isEqualTo(first.id());
         }
 
+        // 验证携带有效 CSRF Token 的登录会话也无法通过框架默认路由管理凭证。
+        @Test
+        void blocksDefaultWebAuthnRegistrationRoutes() throws Exception {
+            var first = registerAccount(newUsername());
+            var session = loggedIn(first);
+
+            post(session, "/webauthn/register/options", null).andExpect(status().isForbidden());
+            post(session, "/webauthn/register", null).andExpect(status().isForbidden());
+            mutate(session, HttpMethod.DELETE, "/webauthn/register/" + first.id(), null)
+                    .andExpect(status().isForbidden());
+            assertThat(list(session).get(0).get("id").asString()).isEqualTo(first.id());
+        }
+
         // 验证凭证列表按账号隔离，其他账号尝试解绑会被拒绝，凭证仍可正常登录。
         @Test
         void onlyListsAndDeletesCredentialsOwnedByCurrentAccount() throws Exception {

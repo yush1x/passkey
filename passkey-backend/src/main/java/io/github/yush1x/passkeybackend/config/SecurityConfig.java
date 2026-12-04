@@ -6,6 +6,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.config.ObjectPostProcessor;
@@ -32,6 +33,18 @@ import org.springframework.web.util.HttpSessionMutexListener;
 @Configuration
 public class SecurityConfig {
     public static final Duration CHALLENGE_TIMEOUT = Duration.ofMinutes(5);
+
+    @Bean
+    @Order(1)
+    SecurityFilterChain blockedWebAuthnRegistration(HttpSecurity http) {
+        // 默认注册过滤器会在授权检查前签发注册参数，先拦截这些路由以落实已有账号的二次验证要求。
+        return http.securityMatcher("/webauthn/register", "/webauthn/register/**")
+                .csrf(csrf -> csrf.spa())
+                .authorizeHttpRequests(auth -> auth.anyRequest().denyAll())
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.FORBIDDEN)))
+                .build();
+    }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) {

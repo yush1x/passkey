@@ -52,6 +52,8 @@ docker compose -f compose.test.yaml down
 
 管理接口要求登录，仅操作当前账号的凭证。每个账号至少保留一把 Passkey。
 
+已有账号需通过以下接口完成二次验证后才能绑定新凭证。Spring Security 默认的 `/webauthn/register` 及其子路径返回 `403`。
+
 | 接口 | 用途 |
 | --- | --- |
 | `GET /api/passkeys` | 列出当前账号的 Passkey |
